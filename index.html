@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>2D Brick Breaker Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #111;
+      color: #fff;
+      font-family: sans-serif;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 20px;
+    }
+
+    canvas {
+      background: #222;
+      display: none;
+      margin: 20px auto;
+      border: 2px solid #fff;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      background: #00ffcc;
+      color: #000;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 10px;
+    }
+
+    #scoreBoard {
+      font-size: 18px;
+      margin-top: 10px;
+    }
+
+    #message {
+      font-size: 22px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🎮 2D Brick Breaker Game</h1>
+  <button id="startBtn" class="btn">Start Game</button>
+  <button id="restartBtn" class="btn" style="display:none;">Restart Game</button>
+  <div id="scoreBoard">Score: 0</div>
+  <div id="message"></div>
+  <canvas id="gameCanvas" width="480" height="320"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const scoreBoard = document.getElementById("scoreBoard");
+    const message = document.getElementById("message");
+
+    let paddleHeight = 10;
+    let paddleWidth = 75;
+    let paddleX;
+    let ballRadius = 10;
+    let x, y, dx, dy;
+    let rightPressed = false;
+    let leftPressed = false;
+    const brickRowCount = 5;
+    const brickColumnCount = 7;
+    const brickWidth = 55;
+    const brickHeight = 20;
+    const brickPadding = 10;
+    const brickOffsetTop = 30;
+    const brickOffsetLeft = 35;
+    let bricks = [];
+    let score = 0;
+    let animation;
+
+    function initGame() {
+      paddleX = (canvas.width - paddleWidth) / 2;
+      x = canvas.width / 2;
+      y = canvas.height - 30;
+      dx = 2;
+      dy = -2;
+      rightPressed = false;
+      leftPressed = false;
+      score = 0;
+      scoreBoard.textContent = "Score: 0";
+      message.textContent = "";
+      bricks = [];
+      for (let c = 0; c < brickColumnCount; c++) {
+        bricks[c] = [];
+        for (let r = 0; r < brickRowCount; r++) {
+          bricks[c][r] = { x: 0, y: 0, status: 1 };
+        }
+      }
+    }
+
+    function keyDownHandler(e) {
+      if (e.key === "Right" || e.key === "ArrowRight") rightPressed = true;
+      else if (e.key === "Left" || e.key === "ArrowLeft") leftPressed = true;
+    }
+
+    function keyUpHandler(e) {
+      if (e.key === "Right" || e.key === "ArrowRight") rightPressed = false;
+      else if (e.key === "Left" || e.key === "ArrowLeft") leftPressed = false;
+    }
+
+    function collisionDetection() {
+      for (let c = 0; c < brickColumnCount; c++) {
+        for (let r = 0; r < brickRowCount; r++) {
+          const b = bricks[c][r];
+          if (b.status === 1) {
+            if (
+              x > b.x && x < b.x + brickWidth &&
+              y > b.y && y < b.y + brickHeight
+            ) {
+              dy = -dy;
+              b.status = 0;
+              score++;
+              scoreBoard.textContent = "Score: " + score;
+              if (score === brickRowCount * brickColumnCount) {
+                endGame(true);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(x, y, ballRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#00ffcc";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function drawPaddle() {
+      ctx.beginPath();
+      ctx.rect(paddleX, canvas.height - paddleHeight, paddleWidth, paddleHeight);
+      ctx.fillStyle = "#00ffcc";
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    function drawBricks() {
+      for (let c = 0; c < brickColumnCount; c++) {
+        for (let r = 0; r < brickRowCount; r++) {
+          if (bricks[c][r].status === 1) {
+            const brickX = c * (brickWidth + brickPadding) + brickOffsetLeft;
+            const brickY = r * (brickHeight + brickPadding) + brickOffsetTop;
+            bricks[c][r].x = brickX;
+            bricks[c][r].y = brickY;
+            ctx.beginPath();
+            ctx.rect(brickX, brickY, brickWidth, brickHeight);
+            ctx.fillStyle = "#ff6347";
+            ctx.fill();
+            ctx.closePath();
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBricks();
+      drawBall();
+      drawPaddle();
+      collisionDetection();
+
+      if (x + dx > canvas.width - ballRadius || x + dx < ballRadius) {
+        dx = -dx;
+      }
+
+      if (y + dy < ballRadius) {
+        dy = -dy;
+      } else if (y + dy > canvas.height - ballRadius) {
+        if (x > paddleX && x < paddleX + paddleWidth) {
+          dy = -dy;
+        } else {
+          endGame(false);
+          return;
+        }
+      }
+
+      x += dx;
+      y += dy;
+
+      if (rightPressed && paddleX < canvas.width - paddleWidth) {
+        paddleX += 7;
+      } else if (leftPressed && paddleX > 0) {
+        paddleX -= 7;
+      }
+
+      animation = requestAnimationFrame(draw);
+    }
+
+    function startGame() {
+      initGame();
+      canvas.style.display = "block";
+      startBtn.style.display = "none";
+      restartBtn.style.display = "none";
+      draw();
+    }
+
+    function endGame(won) {
+      cancelAnimationFrame(animation);
+      message.innerHTML = won
+        ? "🎉 You Win! Final Score: " + score
+        : "💀 Game Over! Final Score: " + score;
+      restartBtn.style.display = "inline-block";
+    }
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+
+    document.addEventListener("keydown", keyDownHandler);
+    document.addEventListener("keyup", keyUpHandler);
+  </script>
+</body>
+</html>
